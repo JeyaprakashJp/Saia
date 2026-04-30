@@ -102,6 +102,7 @@ sudo apt-get install python3-tk python3-scm
 python saia.py
 ```
 **This will run the script completely**
+
 The script will:
 1. Open a browser window
 2. Navigate to Saia tracking page
@@ -140,7 +141,8 @@ human_type(zip_box, "YOUR_ZIP_CODE")  # Change this
 - Add retry delays between runs
 - Consider using a VPN or proxy to change IP address
 - Use residential proxies for better success rates
-- **Adding a proxy will resolve most of these issues**
+- Changing the network resolves the issue mostly 
+- **Adding a PROXY will resolve most of these issues and make the script more reliable (currently its running without a proxy)**
 ---
 
 ### 2. CAPTCHA Auto-Solves (Good Case!)
