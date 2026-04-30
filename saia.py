@@ -185,82 +185,97 @@ def handle_captcha(page):
 
 def run():
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=False, slow_mo=50,args=["--start-maximized"],
-            )
+        browser = p.chromium.launch(headless=False, slow_mo=50, args=["--start-maximized"])
 
         context = browser.new_context(
             user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36",
             viewport=None
-
         )
 
         page = context.new_page()
         client = page.context.new_cdp_session(page)
 
-        page.goto("https://www.saia.com/track", timeout=60000)
-        window_id = client.send("Browser.getWindowForTarget")["windowId"]
-        client.send("Browser.setWindowBounds", {
-            "windowId": window_id,
-            "bounds": {"windowState": "fullscreen"}
-        })
+        max_retries = 3
+        attempt = 0
 
-        human_delay(2, 4)
-        human_mouse_move(page)
+        while attempt < max_retries:
+            try:
+                print(f"Attempt {attempt + 1}...")
 
-        # --- Fill form ---
-        dropdown = page.get_by_label("Search By")
-        dropdown.click()
-        human_delay()
-        dropdown.select_option("Purchase Order Number")
+                page.goto("https://www.saia.com/track", timeout=60000)
+                window_id = client.send("Browser.getWindowForTarget")["windowId"]
+                client.send("Browser.setWindowBounds", {
+                    "windowId": window_id,
+                    "bounds": {"windowState": "fullscreen"}
+                })
 
-        human_delay()
+                human_delay(2, 4)
+                human_mouse_move(page)
 
-        po_box = page.get_by_role("textbox", name="Enter Purchase Order Number*")
-        po_box.click()
-        human_type(po_box, "P11182")
+                # --- Fill form ---
+                dropdown = page.get_by_label("Search By")
+                dropdown.click()
+                human_delay()
+                dropdown.select_option("Purchase Order Number")
 
-        human_delay(1, 2)
+                human_delay()
 
-        zip_box = page.get_by_role("textbox", name="Enter Origin or Destination")
-        zip_box.click()
-        human_type(zip_box, "68117")
+                po_box = page.get_by_role("textbox", name="Enter Purchase Order Number*")
+                po_box.click()
+                human_type(po_box, "P11182")
 
-        human_delay(2, 4)
+                human_delay(1, 2)
 
-        # --- CAPTCHA ---
-        handle_captcha(page)
+                zip_box = page.get_by_role("textbox", name="Enter Origin or Destination")
+                zip_box.click()
+                human_type(zip_box, "68117")
 
-        # --- Submit ---
-        try:
-            button = page.get_by_role("button", name="Track your shipment now")
-            button.hover()
-            human_delay(0.5, 1.5)
-            button.click()
-        except:
-            print(" Button click failed")
+                human_delay(2, 4)
 
-        # --- Waiting for results ---
-        try:
-            page.wait_for_selector("table", timeout=15000)
-        except TimeoutError:
-            raise Exception("Tracking results did not load")
+                # --- CAPTCHA ---
+                handle_captcha(page)
 
-        headers = ["Pro Number", "Status", "Pickup Date", "Estimated Delivery Date", "Date Delivered", "Delivery Window", "Consignee", "Receive Notifications"]
+                # --- Submit ---
+                try:
+                    button = page.get_by_role("button", name="Track your shipment now")
+                    button.hover()
+                    human_delay(0.5, 1.5)
+                    button.click()
+                except:
+                    print(" Button click failed")
 
-        rows = page.locator("table tbody tr")
-        results = []
+                # --- Waiting for results ---
+                try:
+                    page.wait_for_selector("table", timeout=15000)
+                except TimeoutError:
+                    raise Exception("Tracking results did not load")
 
-        for i in range(rows.count()):
-            cols = rows.nth(i).locator("td")
-            values = [cols.nth(j).inner_text().strip() for j in range(cols.count())]
-            if values:
-                results.append(dict(zip(headers, values)))
-                
-        with open("results.json", "w") as f:
-            json.dump(results, f, indent=4)
-        print(results)
-        random_sleep(9.8,11.3)
+                headers = ["Pro Number", "Status", "Pickup Date", "Estimated Delivery Date", "Date Delivered", "Delivery Window", "Consignee", "Receive Notifications"]
 
+                rows = page.locator("table tbody tr")
+                results = []
+
+                for i in range(rows.count()):
+                    cols = rows.nth(i).locator("td")
+                    values = [cols.nth(j).inner_text().strip() for j in range(cols.count())]
+                    if values:
+                        results.append(dict(zip(headers, values)))
+
+                with open("results.json", "w") as f:
+                    json.dump(results, f, indent=4)
+                print(results)
+                break 
+
+            except Exception as e:
+                print(f" Attempt {attempt + 1} failed: {e}")
+                attempt += 1
+                if attempt < max_retries:
+                    print(f"Retrying in 5 seconds...")
+                    time.sleep(5)
+                else:
+                    print("All attempts failed")
+
+        random_sleep(9.8, 11.3)
         browser.close()
 
 run()
